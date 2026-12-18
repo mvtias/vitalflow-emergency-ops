@@ -1,0 +1,19 @@
+{
+  "name": "@vitalflow/beds-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulated external beds assignment service (minimal foundation)",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "start:dev": "npm run build -w @vitalflow/shared && ts-node src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest --config jest.config.ts --passWithNoTests"
+  },
+  "dependencies": {
+    "@vitalflow/shared": "0.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

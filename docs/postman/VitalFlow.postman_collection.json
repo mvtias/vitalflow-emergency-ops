@@ -1,0 +1,540 @@
+{
+  "info": {
+    "_postman_id": "7f6b4b32-9f44-4d9d-9f4a-832c2d10a101",
+    "name": "VitalFlow — Emergency Operations Engine (HTTP verificado)",
+    "description": "Colección Postman v2.1 para los endpoints HTTP realmente expuestos y verificados en VitalFlow.\n\n- **API NestJS (`apiBaseUrl`, puerto 3000):** salud (`GET /api/health`) y el motor operacional: eventos, cola priorizada, escalamiento, asignación de box, alertas de saturación y bitácora de auditoría. Documentación OpenAPI en `GET /docs`.\n- **Simulador de camas (`bedsSimulatorBaseUrl`, puerto 3001):** contrato oficial (`GET /health`, `POST /asignar`, `GET /estado`). Debe estar levantado para que `POST /api/beds/assign` asigne box.\n\nOrden sugerido: ejecutar la carpeta **Motor de operaciones** de arriba hacia abajo. Los eventos son idempotentes por `event_id`: repetir la colección devuelve `DUPLICATE` (200) sin efectos. Las horas clínicas usan `YYYY-MM-DDTHH:mm` (ver `docs/api-inbound-proposal.md`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "API — Salud",
+      "item": [
+        {
+          "name": "GET /api/health — Salud de API y PostgreSQL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Estructura de salud válida', function () {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(['ok', 'degraded', 'error']).to.include(body.status);",
+                  "  pm.expect(body.service).to.be.a('string');",
+                  "  pm.expect(body.timestamp).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "x-correlation-id", "value": "demo-postman-health-001" }
+            ],
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/health",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Verifica salud de la API NestJS y conectividad ligera (`SELECT 1`) con PostgreSQL 16."
+          },
+          "response": [
+            {
+              "name": "200 OK — Base de datos arriba",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"status\": \"ok\",\n  \"service\": \"vitalflow-api\",\n  \"timestamp\": \"2026-12-17T12:00:00.000Z\",\n  \"database\": \"up\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Motor de operaciones (API)",
+      "item": [
+        {
+          "name": "POST /api/events — Llegada del paciente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Aceptado (201) o repetido sin efectos (200)', function () {",
+                  "  pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{demoEventArrivalId}}\",\n  \"paciente_id\": \"{{demoPatientId}}\",\n  \"tipo\": \"llegada\",\n  \"fecha_hora\": \"{{demoArrivalAt}}\"\n}"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/events",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "events"]
+            },
+            "description": "Registra la llegada. `outcome: ACCEPTED` (201), `DUPLICATE` (200) si el mismo `event_id` ya existe con el mismo contenido, `CONFLICT` (409) si cambió el contenido."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/events — Triage categoría C4",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Aceptado (201) o repetido sin efectos (200)', function () {",
+                  "  pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{demoEventTriageId}}\",\n  \"paciente_id\": \"{{demoPatientId}}\",\n  \"tipo\": \"triage\",\n  \"categoria\": 4,\n  \"fecha_hora\": \"{{demoTriageAt}}\"\n}"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/events",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "events"]
+            },
+            "description": "Asigna categoría C4 (objetivo 120 min). El tiempo de espera se mide desde el triage."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/events — Evento inválido (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422 con outcome REJECTED_STRUCTURAL', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().outcome).to.eql('REJECTED_STRUCTURAL');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"EV-INVALIDO-001\",\n  \"tipo\": \"triage\",\n  \"fecha_hora\": \"2030-05-10T08:05\"\n}"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/events",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "events"]
+            },
+            "description": "Falta `paciente_id` y `categoria`: el motor lo rechaza, lo audita como `EVENT_REJECTED` y no altera ningún episodio."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/queue — Cola priorizada en una hora clínica",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK con items ordenados por posición', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.items).to.be.an('array');",
+                  "  body.items.forEach(function (item, i) {",
+                  "    pm.expect(item.position).to.eql(i + 1);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/queue?at={{demoQueueAt}}",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "queue"],
+              "query": [{ "key": "at", "value": "{{demoQueueAt}}" }]
+            },
+            "description": "Cola de espera evaluada en `at` (`YYYY-MM-DDTHH:mm`). Sin `at` usa el reloj del servidor. Un `at` con formato incorrecto responde 400; una fecha inexistente, 422."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/escalations/evaluate — Escalar pacientes con espera excedida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK con resumen de escalamiento', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.appliedCount).to.be.a('number');",
+                  "  pm.expect(body.escalated).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"at\": \"{{demoEscalationAt}}\"\n}"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/escalations/evaluate",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "escalations", "evaluate"]
+            },
+            "description": "Sube un nivel (C3–C5) a quien lleva más del doble del objetivo. Es idempotente: una segunda evaluación en el mismo instante no escala nada."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/beds/assign — Asignar box al paciente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Asignado (200) o pendiente de box (202) tras reintentos', function () {",
+                  "  pm.expect([200, 202]).to.include(pm.response.code);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.paciente_id).to.eql(pm.environment.get('demoPatientId'));",
+                  "  pm.expect(body.idempotencyKey).to.eql('asignacion-' + body.paciente_id);",
+                  "  if (pm.response.code === 200) {",
+                  "    pm.expect(body.status).to.eql('ASSIGNED');",
+                  "    pm.environment.set('lastAssignedBox', body.box);",
+                  "  } else {",
+                  "    pm.expect(body.status).to.eql('PENDING_BOX');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paciente_id\": \"{{demoPatientId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/beds/assign",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "beds", "assign"]
+            },
+            "description": "Solicita box al simulador con la clave determinista `asignacion-<paciente_id>`. Reintenta hasta 3 intentos con timeout de 3 s. Si se agotan, responde 202 con `status: PENDING_BOX` y el paciente conserva su lugar en cola. Requiere `apps/beds-simulator` levantado."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/beds/assign — Reintento idempotente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mismo box que la asignación anterior (si ya estaba asignado)', function () {",
+                  "  pm.expect([200, 202]).to.include(pm.response.code);",
+                  "  const last = pm.environment.get('lastAssignedBox');",
+                  "  if (pm.response.code === 200 && last) {",
+                  "    pm.expect(pm.response.json().box).to.eql(last);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paciente_id\": \"{{demoPatientId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/beds/assign",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "beds", "assign"]
+            },
+            "description": "Repite la solicitud: el motor devuelve la asignación persistida con el mismo box sin volver a llamar al simulador ni duplicar entradas en la bitácora."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/alerts/saturation — Alertas de saturación C3",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK con total y lista de alertas', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.total).to.eql(body.alerts.length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/alerts/saturation",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "alerts", "saturation"]
+            },
+            "description": "Alertas de saturación registradas (≥ 5 pacientes con categoría efectiva C3 en espera). Con pocos pacientes la lista puede estar vacía."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /api/audit — Bitácora del paciente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK con entradas en orden de secuencia', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const seq = pm.response.json().entries.map(function (e) { return e.sequence; });",
+                  "  pm.expect(seq).to.eql(seq.slice().sort(function (a, b) { return a - b; }));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/audit?patient_id={{demoPatientId}}",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "audit"],
+              "query": [{ "key": "patient_id", "value": "{{demoPatientId}}" }]
+            },
+            "description": "Trazabilidad del paciente: cambios de estado, escalamientos, intentos de asignación de box y eventos rechazados. Filtros opcionales: `event_id`, `kind` (tipo de entrada) y `limit` (1–500)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Simulador de camas (contrato oficial)",
+      "item": [
+        {
+          "name": "GET /health — Salud del simulador de camas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{bedsSimulatorBaseUrl}}/health",
+              "host": ["{{bedsSimulatorBaseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Verifica que `apps/beds-simulator` esté escuchando (por defecto en puerto 3001)."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /asignar — Solicitar asignación de box (paciente sintético)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Devuelve 200 (asignado) o 503 (falla simulada 1/5)', function () {",
+                  "  pm.expect([200, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.paciente_id).to.eql(pm.environment.get('demoPatientId'));",
+                  "  pm.expect(body.box).to.be.a('string');",
+                  "  pm.environment.set('lastAssignedBox', body.box);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paciente_id\": \"{{demoPatientId}}\",\n  \"clave\": \"{{demoIdempotencyKey}}\"\n}"
+            },
+            "url": {
+              "raw": "{{bedsSimulatorBaseUrl}}/asignar",
+              "host": ["{{bedsSimulatorBaseUrl}}"],
+              "path": ["asignar"]
+            },
+            "description": "Solicita la asignación de un box usando una clave idempotente determinista (`asignacion-<paciente_id>`). El simulador responde `200` con `{ paciente_id, box }` o falla `503` con probabilidad 1/5 y latencia 0–6 s (÷ 10 en modo rápido)."
+          },
+          "response": [
+            {
+              "name": "200 OK — Box asignado",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"paciente_id\": \"PAC-DEMO-01\",\n  \"box\": \"BOX-1\"\n}"
+            },
+            {
+              "name": "503 Service Unavailable — Falla simulada (1/5)",
+              "status": "Service Unavailable",
+              "code": 503,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"error\": \"Sistema de camas temporalmente no disponible\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "POST /asignar — Reintento idempotente (misma clave, mismo box)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Devuelve 200 (mismo box si ya asignado) o 503 (si aún no existía)', function () {",
+                  "  pm.expect([200, 503]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200 && pm.environment.get('lastAssignedBox')) {",
+                  "  pm.expect(pm.response.json().box).to.eql(pm.environment.get('lastAssignedBox'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paciente_id\": \"{{demoPatientId}}\",\n  \"clave\": \"{{demoIdempotencyKey}}\"\n}"
+            },
+            "url": {
+              "raw": "{{bedsSimulatorBaseUrl}}/asignar",
+              "host": ["{{bedsSimulatorBaseUrl}}"],
+              "path": ["asignar"]
+            },
+            "description": "Reenvía exactamente la misma `clave`: una vez asignado el paciente, el simulador siempre devuelve el mismo `box` sin crear una doble asignación."
+          },
+          "response": []
+        },
+        {
+          "name": "GET /estado — Verificar ausencia de doble asignación",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK y lista de asignaciones únicas por paciente', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const list = pm.response.json();",
+                  "  pm.expect(list).to.be.an('array');",
+                  "  const ids = list.map((item) => item.paciente_id);",
+                  "  pm.expect(new Set(ids).size).to.eql(ids.length);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{bedsSimulatorBaseUrl}}/estado",
+              "host": ["{{bedsSimulatorBaseUrl}}"],
+              "path": ["estado"]
+            },
+            "description": "Lista las asignaciones confirmadas `{ paciente_id, box }` y verifica que ningún paciente tenga más de un box."
+          },
+          "response": [
+            {
+              "name": "200 OK — Lista de asignaciones",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "[\n  {\n    \"paciente_id\": \"PAC-DEMO-01\",\n    \"box\": \"BOX-1\"\n  }\n]"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

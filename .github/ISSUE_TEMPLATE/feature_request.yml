@@ -1,0 +1,39 @@
+name: Solicitud de funcionalidad
+description: Proponer una mejora dentro del alcance del desafío
+title: 'feat: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objetivo
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Alcance / fuera de alcance
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Criterios de aceptación
+    validations:
+      required: true
+  - type: input
+    id: depends
+    attributes:
+      label: Dependencias
+      placeholder: VF-0XX, docs, archivos oficiales…
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioridad
+      options:
+        - priority:critical
+        - priority:high
+        - priority:medium
+        - priority:low
+    validations:
+      required: true

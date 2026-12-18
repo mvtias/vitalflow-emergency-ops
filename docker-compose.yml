@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vitalflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vitalflow
+      POSTGRES_PASSWORD: vitalflow
+      POSTGRES_DB: vitalflow
+    ports:
+      # Host 5433 avoids clashes with a local PostgreSQL already bound to 5432.
+      - '5433:5432'
+    volumes:
+      - vitalflow_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vitalflow -d vitalflow']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  beds-simulator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vitalflow-beds-simulator
+    restart: unless-stopped
+    command: ['node', 'apps/beds-simulator/dist/main.js']
+    environment:
+      NODE_ENV: production
+      BEDS_SIMULATOR_HOST: '0.0.0.0'
+      BEDS_SIMULATOR_PORT: '3001'
+      BEDS_SIMULATOR_FAST_MODE: 'true'
+    ports:
+      - '3001:3001'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vitalflow-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      beds-simulator:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      API_PREFIX: api
+      LOG_LEVEL: info
+      SERVICE_NAME: vitalflow-api
+      DATABASE_URL: postgresql://vitalflow:vitalflow@postgres:5432/vitalflow?schema=public
+      BEDS_SIMULATOR_URL: http://beds-simulator:3001
+    ports:
+      - '3000:3000'
+
+volumes:
+  vitalflow_pg_data:

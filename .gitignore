@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Prisma
+prisma/*.db
+prisma/*.db-journal
+
+# Test / temp
+.tmp/
+.temp/
+*.tmp
+
+# Docker volumes (local)
+.docker-data/
+
+# Official challenge artefacts — keep local until organizers authorize publishing
+data/official/**
+!data/official/README.md
+
+# Local-only analysis/reports that may reproduce official content
+docs/local/
+
+# Agent / IDE git worktrees (no versionar)
+.worktrees/

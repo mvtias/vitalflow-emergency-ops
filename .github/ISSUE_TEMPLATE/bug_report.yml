@@ -1,0 +1,34 @@
+name: Reporte de error
+description: Reportar un defecto en VitalFlow
+title: 'bug: '
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Resumen
+      description: ¿Qué falló?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Pasos para reproducir
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportamiento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Entorno
+      placeholder: Versión de Node, SO, rama, commit…
+  - type: input
+    id: issue-id
+    attributes:
+      label: Issue VF relacionado (opcional)
+      placeholder: VF-0XX
