@@ -4,14 +4,12 @@ Punto de navegación de la documentación técnica de VitalFlow.
 
 ## Entrada
 
-| Documento                             | Contenido                                       |
-| ------------------------------------- | ----------------------------------------------- |
-| [README.md](../README.md)             | Instalación, ejecución y estado del proyecto    |
-| [AGENTS.md](../AGENTS.md)             | Reglas compartidas de ingeniería (fuente única) |
-| [CLAUDE.md](../CLAUDE.md)             | Instrucciones para Claude Code                  |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | Colaboración, DoR/DoD, flujo Git                |
-| [SECURITY.md](../SECURITY.md)         | Seguridad                                       |
-| [CHANGELOG.md](../CHANGELOG.md)       | Historial de versiones                          |
+| Documento                             | Contenido                                    |
+| ------------------------------------- | -------------------------------------------- |
+| [README.md](../README.md)             | Instalación, ejecución y estado del proyecto |
+| [CONTRIBUTING.md](../CONTRIBUTING.md) | Colaboración, flujo Git y calidad            |
+| [SECURITY.md](../SECURITY.md)         | Seguridad                                    |
+| [CHANGELOG.md](../CHANGELOG.md)       | Historial de versiones                       |
 
 ## Desafío y requisitos
 
@@ -31,7 +29,7 @@ Punto de navegación de la documentación técnica de VitalFlow.
 | [domain-model.md](./domain-model.md)                 | Modelo de dominio, estados e invariantes    |
 | [data-dictionary.md](./data-dictionary.md)           | Diccionario de datos                        |
 | [integration-contract.md](./integration-contract.md) | Contrato del simulador de camas             |
-| [api-inbound-proposal.md](./api-inbound-proposal.md) | Propuesta mínima de endpoints HTTP inbound  |
+| [api-inbound-proposal.md](./api-inbound-proposal.md) | Superficie HTTP inbound implementada        |
 | [decisions/](./decisions/)                           | ADRs                                        |
 
 ## Calidad y entrega
@@ -47,27 +45,22 @@ Punto de navegación de la documentación técnica de VitalFlow.
 | [postman/](./postman/)                                   | Colección Postman v2.1 y ambiente local (endpoints reales)  |
 | [development-plan.md](./development-plan.md)             | Plan por etapas y estado real VF-001 a VF-022               |
 | [ai-usage.md](./ai-usage.md)                             | Registro factual e informe consolidado de uso de IA         |
-| [handoff-to-claude.md](./handoff-to-claude.md)           | Traspaso y protocolo de colaboración con Claude Code        |
 | [delivery-anonymity.md](./delivery-anonymity.md)         | Procedimiento de entrega anónima                            |
 
-## Solo local (no publicar)
+## Datos locales (no versionados)
 
-| Ubicación        | Contenido                                                                               |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| `docs/local/`    | Análisis detallado, manifiestos SHA-256, informes de auditoría con material restringido |
-| `data/official/` | Artefactos oficiales del desafío (excepto README)                                       |
+| Ubicación        | Contenido                                         |
+| ---------------- | ------------------------------------------------- |
+| `data/official/` | Artefactos oficiales del desafío (excepto README) |
 
 ## Diagrama de navegación
 
 ```mermaid
 flowchart TD
-  README[README] --> AGENTS
-  README --> DocsIndex[docs/README]
-  AGENTS --> Handoff[handoff-to-claude]
+  README[README] --> DocsIndex[docs/README]
   DocsIndex --> Challenge
   DocsIndex --> Architecture
   DocsIndex --> Matrix[requirements-matrix]
   DocsIndex --> Testing[testing-strategy]
-  Handoff --> Official[data/official local]
-  Matrix --> Issues[Issues VF]
+  Matrix --> Official[data/official local]
 ```

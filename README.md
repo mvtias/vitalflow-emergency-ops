@@ -32,6 +32,17 @@ En un servicio de urgencia con eventos que pueden llegar repetidos o fuera de se
 - **Simulador de camas + conector resiliente + registro R6 (`VF-009`, `VF-010`, `VF-016`, `VF-021`):** simulador HTTP local (`POST /asignar`, `GET /estado`, `GET /health`), conector con timeout `3 s`, máx. `2` reintentos, clave idempotente determinista (`asignacion-<paciente_id>`), degradación a `PENDING_BOX` persistida en `bed_assignments`, auditoría `BED_ASSIGNMENT_*` y reconciliación con `GET /estado`.
 - **Bitácora explicable, replay determinista, observabilidad y benchmark (`VF-012`–`VF-015`, `VF-017`, `VF-018`):** consultas sin recalcular reglas (`Q36`), replay a cualquier corte (`Q35`), métricas estructuradas sin PII y guardas automatizadas de seguridad/ADR-001 en CI.
 
+## Valor agregado e innovación (más allá del mínimo del desafío)
+
+Además de cumplir con las reglas R1–R7 y los criterios de aceptación CA1–CA6, VitalFlow incorpora capacidades pensadas para operación real y evaluación auditable:
+
+- **Arquitectura hexagonal verificada automáticamente:** dominio y aplicación están 100 % libres de NestJS y Prisma, con una prueba automatizada en CI que impide filtrar dependencias de infraestructura al núcleo.
+- **Concurrencia real en PostgreSQL 16:** idempotencia durable (`INSERT ... ON CONFLICT`), control optimista por versión, serialización de alertas con `pg_advisory_xact_lock` y reintentos transaccionales acotados ante fallas transitorias (`40001`/`40P01`).
+- **Explicabilidad auditable sin recalcular:** cada posición en la cola, cada escalamiento y cada intento de asignación de box dejan evidencia persistida consultable por paciente (`GET /api/audit?patient_id=...`).
+- **Resiliencia probada con caos determinista:** suite de caos sembrado contra el simulador real (`503`, timeouts, respuestas truncadas, concurrencia de 10 clientes en paralelo) y reconciliación de `PENDING_BOX` vía `GET /estado`.
+- **Evaluación en 1 comando:** `npm run demo` ejecuta un flujo determinista de 14 pasos sin necesitar los datos oficiales, `docker compose up --build -d` levanta PostgreSQL + simulador + API listos con Swagger UI en `/docs`, y `npm run benchmark:replay` mide latencia y throughput reales.
+- **Privacidad por diseño:** métricas operacionales estrictamente libres de PII y cero dependencias de APIs de IA en runtime.
+
 ## Quick Start
 
 ### Requisitos
