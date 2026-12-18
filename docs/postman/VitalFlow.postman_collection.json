@@ -313,6 +313,69 @@
           "response": []
         },
         {
+          "name": "GET /api/beds/pending — Listar pacientes pendientes de box",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK con lista de pendientes', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().pending).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/beds/pending",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "beds", "pending"]
+            },
+            "description": "Vista operativa de pacientes en `PENDING_BOX` tras una caída del sistema de camas."
+          },
+          "response": []
+        },
+        {
+          "name": "POST /api/beds/reconcile — Reconciliar y reintentar pendientes de box",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK con resumen de reconciliación', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().remainingPendingCount).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"retryUnresolved\": true\n}"
+            },
+            "url": {
+              "raw": "{{apiBaseUrl}}/api/beds/reconcile",
+              "host": ["{{apiBaseUrl}}"],
+              "path": ["api", "beds", "reconcile"]
+            },
+            "description": "Consulta `GET /estado` para reconciliar asignaciones perdidas por timeout y reintenta asignar box a los pendientes restantes con la misma clave idempotente."
+          },
+          "response": []
+        },
+        {
           "name": "GET /api/alerts/saturation — Alertas de saturación C3",
           "event": [
             {

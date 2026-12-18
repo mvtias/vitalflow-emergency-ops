@@ -3,6 +3,11 @@ import type { SaturationAlert } from '../../domain/alerts/saturation-policy';
 import { AssignBedUseCase, type AssignBedResult } from '../beds/assign-bed.use-case';
 import { BedAssignmentRecorder } from '../beds/bed-assignment.recorder';
 import {
+  ReconcileBedAssignmentsUseCase,
+  type ReconciledAssignment,
+} from '../beds/reconcile-bed-assignments.use-case';
+import type { RecordedBedAssignment } from '../../domain/beds/bed-assignment-record';
+import {
   EvaluateEscalationsUseCase,
   type EscalationEvaluationSummary,
 } from '../escalation/evaluate-escalations.use-case';
@@ -50,6 +55,13 @@ export interface AuditQuery {
   readonly eventId?: string;
   readonly kinds?: readonly AuditEntryKind[];
   readonly limit?: number;
+}
+
+/** Resultado de una pasada de reconciliación y recuperación de pendientes de box. */
+export interface BedReconciliationSummary {
+  readonly reconciled: readonly ReconciledAssignment[];
+  readonly retriedAssigned: readonly ReconciledAssignment[];
+  readonly remainingPending: readonly RecordedBedAssignment[];
 }
 
 /**
@@ -136,6 +148,46 @@ export class EmergencyEngine {
       new BedAssignmentRecorder(this.deps.unitOfWork, this.deps.clock),
     );
     return useCase.execute(id);
+  }
+
+  /** Lista los pacientes actualmente en `PENDING_BOX`, en orden determinista de paciente. */
+  listPendingBedAssignments(): Promise<readonly RecordedBedAssignment[]> {
+    return this.deps.unitOfWork.run((ports) => ports.bedAssignments.findPending());
+  }
+
+  /**
+   * Recuperación de pendientes de box tras una caída del sistema de camas:
+   * 1. Reconcilia contra `GET /estado` (`ReconcileBedAssignmentsUseCase`) por si un timeout ocultó
+   *    una asignación ya confirmada.
+   * 2. Si `retryUnresolved` es `true`, reintenta `AssignBedUseCase` para cada paciente que sigue
+   *    pendiente usando la misma clave idempotente `asignacion-<paciente_id>`.
+   */
+  async reconcilePendingBeds(retryUnresolved = true): Promise<BedReconciliationSummary> {
+    const reconcileUseCase = new ReconcileBedAssignmentsUseCase(
+      this.deps.bedGateway,
+      this.deps.unitOfWork,
+      this.deps.clock,
+    );
+    const reconciled = await reconcileUseCase.execute();
+
+    const retriedAssigned: ReconciledAssignment[] = [];
+    if (retryUnresolved) {
+      const stillPending = await this.listPendingBedAssignments();
+      const assignUseCase = new AssignBedUseCase(
+        this.deps.bedGateway,
+        this.metrics,
+        new BedAssignmentRecorder(this.deps.unitOfWork, this.deps.clock),
+      );
+      for (const pending of stillPending) {
+        const result = await assignUseCase.execute(pending.patientId);
+        if (result.kind === 'ASSIGNED') {
+          retriedAssigned.push({ patientId: pending.patientId, box: result.box });
+        }
+      }
+    }
+
+    const remainingPending = await this.listPendingBedAssignments();
+    return { reconciled, retriedAssigned, remainingPending };
   }
 
   /** Alertas de saturación emitidas, en orden cronológico (R7). */

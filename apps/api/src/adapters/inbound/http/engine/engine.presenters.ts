@@ -1,7 +1,9 @@
 import type { AssignBedResult } from '../../../../application/beds/assign-bed.use-case';
+import type { BedReconciliationSummary } from '../../../../application/engine/emergency-engine';
 import type { EscalationEvaluationSummary } from '../../../../application/escalation/evaluate-escalations.use-case';
 import type { RecordedAuditEntry } from '../../../../application/ports/audit-trail.reader.port';
 import type { SaturationAlert } from '../../../../domain/alerts/saturation-policy';
+import type { RecordedBedAssignment } from '../../../../domain/beds/bed-assignment-record';
 import type { WaitingQueue } from '../../../../domain/queue/waiting-queue';
 
 /**
@@ -64,6 +66,37 @@ export function presentBedAssignment(result: AssignBedResult) {
     attempts: result.attempts,
     idempotencyKey: result.idempotencyKey,
     lastAttempt: result.lastAttempt,
+  };
+}
+
+export function presentPendingBedAssignments(pending: readonly RecordedBedAssignment[]) {
+  return {
+    total: pending.length,
+    pending: pending.map((item) => ({
+      patientId: item.patientId,
+      status: item.status,
+      idempotencyKey: item.idempotencyKey,
+      attempts: item.attempts,
+      lastFailure: item.lastFailure,
+      updatedAt: item.updatedAt.toString(),
+    })),
+  };
+}
+
+export function presentBedReconciliation(summary: BedReconciliationSummary) {
+  return {
+    reconciledCount: summary.reconciled.length,
+    retriedAssignedCount: summary.retriedAssigned.length,
+    remainingPendingCount: summary.remainingPending.length,
+    reconciled: summary.reconciled,
+    retriedAssigned: summary.retriedAssigned,
+    remainingPending: summary.remainingPending.map((item) => ({
+      patientId: item.patientId,
+      idempotencyKey: item.idempotencyKey,
+      attempts: item.attempts,
+      lastFailure: item.lastFailure,
+      updatedAt: item.updatedAt.toString(),
+    })),
   };
 }
 

@@ -14,6 +14,7 @@ import { PrismaUnitOfWork } from '../persistence/prisma/prisma-unit-of-work';
 import { PrismaWaitingEpisodesReader } from '../persistence/prisma/prisma-waiting-episodes.reader';
 import { PrismaService } from '../persistence/prisma.service';
 import { SystemClock } from '../clock/system-clock';
+import { BedRecoveryWorker } from './bed-recovery.worker';
 
 /** Rutas candidatas de `tiempos_objetivo.json` (relativas al directorio de ejecución). */
 const TARGET_TIMES_CANDIDATES = [
@@ -72,6 +73,7 @@ export function createEmergencyEngine(
       inject: [PrismaService, ConfigService],
       useFactory: createEmergencyEngine,
     },
+    BedRecoveryWorker,
   ],
   exports: [EMERGENCY_ENGINE],
 })

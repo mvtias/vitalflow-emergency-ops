@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -49,6 +50,18 @@ export class AssignBedDto {
   @IsNotEmpty()
   @MaxLength(64)
   paciente_id!: string;
+}
+
+/** Cuerpo opcional de `POST /api/beds/reconcile`. */
+export class ReconcileBedsDto {
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      'Si es `true` (por defecto), reintenta `POST /asignar` para los pendientes que aún no aparecen en `GET /estado`.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  retryUnresolved?: boolean;
 }
 
 /** Query de `GET /api/audit`: filtros opcionales combinados con «y». */

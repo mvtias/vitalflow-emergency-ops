@@ -16,6 +16,15 @@ function parsePort(name: string, value: string | undefined, fallback: number): n
   return port;
 }
 
+function parseNonNegativeInt(name: string, value: string | undefined, fallback: number): number {
+  const raw = value ?? String(fallback);
+  const parsed = Number.parseInt(raw, 10);
+  if (Number.isNaN(parsed) || parsed < 0) {
+    throw new Error(`La variable de entorno ${name} debe ser un entero mayor o igual a 0`);
+  }
+  return parsed;
+}
+
 /**
  * Valida el entorno del proceso en el bootstrap.
  * Sin librerías de esquema de terceros (YAGNI).
@@ -47,5 +56,17 @@ export function validateEnv(config: Record<string, unknown>): AppConfig {
       config.BEDS_SIMULATOR_URL ?? process.env.BEDS_SIMULATOR_URL ?? 'http://localhost:3001',
     ),
     targetTimesFile: String(config.TARGET_TIMES_FILE ?? process.env.TARGET_TIMES_FILE ?? ''),
+    bedRecoveryIntervalMs: parseNonNegativeInt(
+      'BED_RECOVERY_INTERVAL_MS',
+      (config.BED_RECOVERY_INTERVAL_MS as string | undefined) ??
+        process.env.BED_RECOVERY_INTERVAL_MS,
+      nodeEnv === 'test' ? 0 : 30_000,
+    ),
+    bedRecoveryMaxBackoffMs: parseNonNegativeInt(
+      'BED_RECOVERY_MAX_BACKOFF_MS',
+      (config.BED_RECOVERY_MAX_BACKOFF_MS as string | undefined) ??
+        process.env.BED_RECOVERY_MAX_BACKOFF_MS,
+      300_000,
+    ),
   };
 }

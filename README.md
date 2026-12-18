@@ -235,18 +235,20 @@ Medidos desde el evento `triage` hasta `inicio_atencion` (o hasta el instante de
 
 Superficie HTTP vigente, documentada en OpenAPI 3 (Swagger UI en `http://localhost:3000/docs`):
 
-| Servicio              | Endpoint                         | Descripción                                                                                                                       |
-| --------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api` (`:3000`)  | `GET /api/health`                | Estado de la API y comprobación ligera `SELECT 1` contra PostgreSQL 16                                                            |
-| `apps/api` (`:3000`)  | `POST /api/events`               | Procesa un evento de urgencia (`llegada`, `triage`, `inicio_atencion`, `alta`, `hospitalizacion`) con idempotencia por `event_id` |
-| `apps/api` (`:3000`)  | `GET /api/queue?at=`             | Cola de espera priorizada evaluada en una hora clínica (`YYYY-MM-DDTHH:mm`)                                                       |
-| `apps/api` (`:3000`)  | `POST /api/escalations/evaluate` | Escala un nivel (C3–C5) a quien supera el doble del tiempo objetivo; idempotente en el mismo instante                             |
-| `apps/api` (`:3000`)  | `POST /api/beds/assign`          | Asigna box vía el simulador (`{ paciente_id }`); `200` asignado, `202` `PENDING_BOX` tras agotar reintentos                       |
-| `apps/api` (`:3000`)  | `GET /api/alerts/saturation`     | Alertas de saturación (≥ 5 pacientes C3 en espera, una por ventana de 60 min)                                                     |
-| `apps/api` (`:3000`)  | `GET /api/audit`                 | Bitácora filtrable por `patient_id`, `event_id`, `kind` y `limit`                                                                 |
-| `apps/beds-simulator` | `POST /asignar`                  | Asignación simulada de box (`{ paciente_id, clave }`) con idempotencia                                                            |
-| `apps/beds-simulator` | `GET /estado`                    | Listado de asignaciones confirmadas (`{ paciente_id, box }[]`)                                                                    |
-| `apps/beds-simulator` | `GET /health`                    | Salud del simulador HTTP de camas (`:3001`)                                                                                       |
+| Servicio              | Endpoint                         | Descripción                                                                                                                                        |
+| --------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api` (`:3000`)  | `GET /api/health`                | Estado de la API y comprobación ligera `SELECT 1` contra PostgreSQL 16                                                                             |
+| `apps/api` (`:3000`)  | `POST /api/events`               | Procesa un evento de urgencia (`llegada`, `triage`, `inicio_atencion`, `alta`, `hospitalizacion`) con idempotencia por `event_id`                  |
+| `apps/api` (`:3000`)  | `GET /api/queue?at=`             | Cola de espera priorizada evaluada en una hora clínica (`YYYY-MM-DDTHH:mm`)                                                                        |
+| `apps/api` (`:3000`)  | `POST /api/escalations/evaluate` | Escala un nivel (C3–C5) a quien supera el doble del tiempo objetivo; idempotente en el mismo instante                                              |
+| `apps/api` (`:3000`)  | `POST /api/beds/assign`          | Asigna box vía el simulador (`{ paciente_id }`); `200` asignado, `202` `PENDING_BOX` tras agotar reintentos                                        |
+| `apps/api` (`:3000`)  | `GET /api/beds/pending`          | Vista operativa de pacientes actualmente en `PENDING_BOX` esperando recuperación                                                                   |
+| `apps/api` (`:3000`)  | `POST /api/beds/reconcile`       | Reconcilia pendientes contra `GET /estado` y reintenta asignación con la misma clave idempotente (además corre un worker en 2do plano con backoff) |
+| `apps/api` (`:3000`)  | `GET /api/alerts/saturation`     | Alertas de saturación (≥ 5 pacientes C3 en espera, una por ventana de 60 min)                                                                      |
+| `apps/api` (`:3000`)  | `GET /api/audit`                 | Bitácora filtrable por `patient_id`, `event_id`, `kind` y `limit`                                                                                  |
+| `apps/beds-simulator` | `POST /asignar`                  | Asignación simulada de box (`{ paciente_id, clave }`) con idempotencia                                                                             |
+| `apps/beds-simulator` | `GET /estado`                    | Listado de asignaciones confirmadas (`{ paciente_id, box }[]`)                                                                                     |
+| `apps/beds-simulator` | `GET /health`                    | Salud del simulador HTTP de camas (`:3001`)                                                                                                        |
 
 Respuestas de error: `400` si la entrada no cumple el formato HTTP; `422` si el evento o la hora no cumplen las reglas del dominio (incluye `code`, p. ej. `INVALID_TRANSITION` o `INVALID_TIMESTAMP`); `500` para fallas inesperadas.
 

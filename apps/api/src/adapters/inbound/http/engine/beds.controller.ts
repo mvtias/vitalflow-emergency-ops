@@ -1,4 +1,4 @@
-import { Body, Controller, Inject, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, Res } from '@nestjs/common';
 import {
   ApiBody,
   ApiOkResponse,
@@ -9,8 +9,12 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { EMERGENCY_ENGINE, EmergencyEngine } from '../../../../application/engine/emergency-engine';
-import { AssignBedDto } from './engine.dtos';
-import { presentBedAssignment } from './engine.presenters';
+import { AssignBedDto, ReconcileBedsDto } from './engine.dtos';
+import {
+  presentBedAssignment,
+  presentBedReconciliation,
+  presentPendingBedAssignments,
+} from './engine.presenters';
 
 @ApiTags('beds')
 @Controller('beds')
@@ -31,5 +35,30 @@ export class BedsController {
     const result = await this.engine.assignBed(body.paciente_id);
     response.status(result.kind === 'ASSIGNED' ? 200 : 202);
     return { paciente_id: body.paciente_id, ...presentBedAssignment(result) };
+  }
+
+  @Get('pending')
+  @ApiOperation({
+    summary: 'Listar pacientes pendientes de box (`PENDING_BOX`)',
+    description:
+      'Entrega la vista operativa de pacientes cuya asignación de box falló tras agotar reintentos y siguen esperando recuperación. El episodio clínico y su lugar en la cola no se alteran.',
+  })
+  @ApiOkResponse({ description: 'Listado de asignaciones pendientes de box.' })
+  async pending() {
+    return presentPendingBedAssignments(await this.engine.listPendingBedAssignments());
+  }
+
+  @Post('reconcile')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reconciliar y reintentar pacientes pendientes de box',
+    description:
+      'Consulta `GET /estado` del sistema de camas para confirmar asignaciones ya realizadas (p. ej. tras un timeout) y, si `retryUnresolved` es `true` (por defecto), reintenta `POST /asignar` con la misma clave idempotente para los pendientes restantes.',
+  })
+  @ApiBody({ type: ReconcileBedsDto, required: false })
+  @ApiOkResponse({ description: 'Resumen de reconciliación y reintentos.' })
+  async reconcile(@Body() body?: ReconcileBedsDto) {
+    const summary = await this.engine.reconcilePendingBeds(body?.retryUnresolved ?? true);
+    return presentBedReconciliation(summary);
   }
 }

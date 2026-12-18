@@ -118,6 +118,8 @@ function suite(baseUrl: () => string): void {
         '/api/queue',
         '/api/escalations/evaluate',
         '/api/beds/assign',
+        '/api/beds/pending',
+        '/api/beds/reconcile',
         '/api/alerts/saturation',
         '/api/audit',
         '/api/health',
@@ -223,6 +225,21 @@ function suite(baseUrl: () => string): void {
 
   it('POST /api/beds/assign: valida el cuerpo antes de llamar al sistema de camas', async () => {
     await http().post('/api/beds/assign').send({}).expect(400);
+  });
+
+  it('GET /api/beds/pending y POST /api/beds/reconcile: listan pendientes y reconcilian sin errores', async () => {
+    const pending = await http().get('/api/beds/pending').expect(200);
+    expect(pending.body).toEqual({ total: 0, pending: [] });
+
+    const reconciled = await http()
+      .post('/api/beds/reconcile')
+      .send({ retryUnresolved: true })
+      .expect(200);
+    expect(reconciled.body).toMatchObject({
+      reconciledCount: 0,
+      retriedAssignedCount: 0,
+      remainingPendingCount: 0,
+    });
   });
 
   it('GET /api/alerts/saturation: lista alertas (vacía con pocos pacientes C3)', async () => {

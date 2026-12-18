@@ -184,6 +184,24 @@ describe('EmergencyEngine (fachada de aplicación, VF-022)', () => {
     expect((await engine.queue('2030-05-10T11:00')).entries[0]?.patientId).toBe('PAC-1');
   });
 
+  it('lista pendientes y los recupera cuando el sistema de camas vuelve a estar disponible', async () => {
+    let available = false;
+    const { engine } = buildEngine({
+      now: '2030-05-10T08:00',
+      bed: new ScriptedBedGateway(() => (available ? ASSIGNED : UNAVAILABLE)),
+    });
+
+    await engine.assignBed('PAC-1');
+    expect((await engine.listPendingBedAssignments()).map((p) => p.patientId)).toEqual(['PAC-1']);
+
+    available = true;
+    const summary = await engine.reconcilePendingBeds(true);
+
+    expect(summary.retriedAssigned).toEqual([{ patientId: 'PAC-1', box: 'BOX-1' }]);
+    expect(summary.remainingPending).toEqual([]);
+    expect(await engine.listPendingBedAssignments()).toEqual([]);
+  });
+
   it('filtra la bitácora por paciente y valida el formato de los identificadores', async () => {
     const { engine } = buildEngine({
       now: '2030-05-10T08:00',
